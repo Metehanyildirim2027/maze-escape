@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Maze Escape - Monster Chase</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --wall: #334155;
+      --path: #0f172a;
+      --player: #38bdf8;
+      --monster: #ef4444;
+      --exit: #22c55e;
+      --accent: #6366f1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px 12px;
+      gap: 6px;
+    }
+
+    .top-bar {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .hud {
+      background: var(--panel);
+      padding: 6px 10px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.8rem;
+    }
+
+    .stat {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .stat span {
+      color: var(--player);
+    }
+
+    select, button {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    #newMazeBtn {
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .board-area {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .canvas-wrapper {
+      background: var(--panel);
+      padding: 6px;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      display: block;
+      border-radius: 6px;
+      background: var(--path);
+    }
+
+    .message {
+      height: 18px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-align: center;
+      color: var(--exit);
+    }
+
+    .message.danger {
+      color: var(--monster);
+    }
+
+    .controls-area {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .touch-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(2, 44px);
+      gap: 6px;
+    }
+
+    .touch-pad button {
+      background: var(--panel);
+      border: 1px solid #475569;
+      border-radius: 10px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .touch-pad button:active {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .touch-pad .up { grid-column: 2; grid-row: 1; }
+    .touch-pad .left { grid-column: 1; grid-row: 2; }
+    .touch-pad .down { grid-column: 2; grid-row: 2; }
+    .touch-pad .right { grid-column: 3; grid-row: 2; }
+
+    .hint {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="title-row">
+      <h1>Maze Escape</h1>
+      <span class="badge">Monster Behind You!</span>
+    </div>
+    <div class="hud">
+      <select id="sizeSelect" aria-label="Maze Size">
+        <option value="11">11x11 Easy</option>
+        <option value="15" selected>15x15 Med</option>
+        <option value="21">21x21 Hard</option>
+      </select>
+      <div class="stat">Moves: <span id="movesCount">0</span></div>
+      <div class="stat">Time: <span id="timerCount">00:00</span></div>
+      <button id="newMazeBtn" type="button">Restart</button>
+    </div>
+  </div>
+
+  <div class="board-area" id="boardArea">
+    <div class="canvas-wrapper">
+      <canvas id="mazeCanvas"></canvas>
+    </div>
+    <div class="message" id="statusMessage"></div>
+  </div>
+
+  <div class="controls-area">
+    <div class="touch-pad" aria-label="Directional Controls">
+      <button class="up" data-dir="up" type="button" aria-label="Up">↑</button>
+      <button class="left" data-dir="left" type="button" aria-label="Left">←</button>
+      <button class="down" data-dir="down" type="button" aria-label="Down">↓</button>
+      <button class="right" data-dir="right" type="button" aria-label="Right">→</button>
+    </div>
+    <div class="hint">Buttons, Swipe, or WASD / Arrows</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("mazeCanvas");
+    const ctx = canvas.getContext("2d");
+    const boardArea = document.getElementById("boardArea");
+    const sizeSelect = document.getElementById("sizeSelect");
+    const newMazeBtn = document.getElementById("newMazeBtn");
+    const movesEl = document.getElementById("movesCount");
+    const timerEl = document.getElementById("timerCount");
+    const statusEl = document.getElementById("statusMessage");
+
+    let gridSize = parseInt(sizeSelect.value, 10);
+    let grid = [];
+    let player = { x: 2, y: 1 };
+    let monster = { x: 1, y: 1 };
+    let exit = { x: gridSize - 2, y: gridSize - 2 };
+    let moves = 0;
+    let seconds = 0;
+    let timerInterval = null;
+    let monsterInterval = null;
+    let restartTimeout = null;
+    let gameOver = false;
+    let started = false;
+
+    function formatTime(totalSeconds) {
+      const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+      const secs = String(totalSeconds % 60).padStart(2, "0");
+      return `${mins}:${secs}`;
+    }
+
+    function startTimers() {
+      clearInterval(timerInterval);
+      clearInterval(monsterInterval);
+      seconds = 0;
+      timerEl.textContent = "00:00";
+
+      timerInterval = setInterval(() => {
+        if (!gameOver && started) {
+          seconds += 1;
+          timerEl.textContent = formatTime(seconds);
+        }
+      }, 1000);
+
+      // Monster moves periodically once player makes the first move
+      monsterInterval = setInterval(() => {
+        if (!gameOver && started) {
+          moveMonsterTowardPlayer();
+        }
+      }, 420);
+    }
+
+    function generateMaze(size) {
+      const maze = Array.from({ length: size }, () => Array(size).fill(1));
+
+      function carve(x, y) {
+        maze[y][x] = 0;
+        const dirs = [
+          [0, -2],
+          [2, 0],
+          [0, 2],
+          [-2, 0]
+        ].sort(() => Math.random() - 0.5);
+
+        for (const [dx, dy] of dirs) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx > 0 && nx < size - 1 && ny > 0 && ny < size - 1 && maze[ny][nx] === 1) {
+            maze[y + dy / 2][x + dx / 2] = 0;
+            carve(nx, ny);
+          }
+        }
+      }
+
+      carve(1, 1);
+
+      // Ensure monster starts directly behind player on an open corridor
+      maze[1][1] = 0;
+      if (maze[1][2] === 0) {
+        monster = { x: 1, y: 1 };
+        player = { x: 2, y: 1 };
+      } else {
+        maze[2][1] = 0;
+        monster = { x: 1, y: 1 };
+        player = { x: 1, y: 2 };
+      }
+
+      maze[size - 2][size - 2] = 0;
+      return maze;
+    }
+
+    // BFS shortest path step for monster
+    function findNextStep(start, target) {
+      const queue = [[start]];
+      const visited = Array.from({ length: gridSize }, () => Array(gridSize).fill(false));
+      visited[start.y][start.x] = true;
+
+      const dirs = [
+        [0, -1],
+        [1, 0],
+        [0, 1],
+        [-1, 0]
+      ];
+
+      while (queue.length > 0) {
+        const path = queue.shift();
+        const curr = path[path.length - 1];
+
+        if (curr.x === target.x && curr.y === target.y) {
+          return path.length > 1 ? path[1] : curr;
+        }
+
+        for (const [dx, dy] of dirs) {
+          const nx = curr.x + dx;
+          const ny = curr.y + dy;
+          if (
+            nx >= 0 && nx < gridSize &&
+            ny >= 0 && ny < gridSize &&
+            !visited[ny][nx] &&
+            grid[ny][nx] === 0
+          ) {
+            visited[ny][nx] = true;
+            queue.push([...path, { x: nx, y: ny }]);
+          }
+        }
+      }
+      return start;
+    }
+
+    function triggerDefeat() {
+      if (gameOver) return;
+      gameOver = true;
+      clearInterval(timerInterval);
+      clearInterval(monsterInterval);
+      statusEl.className = "message danger";
+      statusEl.textContent = "Caught by the monster! Restarting...";
+      drawMaze();
+
+      clearTimeout(restartTimeout);
+      restartTimeout = setTimeout(() => {
+        initGame();
+      }, 1300);
+    }
+
+    function moveMonsterTowardPlayer() {
+      if (gameOver) return;
+      const next = findNextStep(monster, player);
+      monster.x = next.x;
+      monster.y = next.y;
+      drawMaze();
+
+      if (monster.x === player.x && monster.y === player.y) {
+        triggerDefeat();
+      }
+    }
+
+    function drawMaze() {
+      const rect = boardArea.getBoundingClientRect();
+      const maxSize = Math.min(rect.width - 16, rect.height - 32, 460);
+      const cellSize = Math.max(10, Math.floor(maxSize / gridSize));
+
+      canvas.width = cellSize * gridSize;
+      canvas.height = cellSize * gridSize;
+
+      for (let y = 0; y < gridSize; y++) {
+        for (let x = 0; x < gridSize; x++) {
+          ctx.fillStyle = grid[y][x] === 1 ? "#334155" : "#0f172a";
+          ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+        }
+      }
+
+      // Draw Exit (Green)
+      const pad = Math.max(2, Math.floor(cellSize * 0.16));
+      ctx.fillStyle = "#22c55e";
+      ctx.beginPath();
+      ctx.roundRect(
+        exit.x * cellSize + pad,
+        exit.y * cellSize + pad,
+        cellSize - pad * 2,
+        cellSize - pad * 2,
+        Math.max(3, Math.floor(cellSize * 0.2))
+      );
+      ctx.fill();
+
+      // Draw Player (Blue)
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(
+        player.x * cellSize + cellSize / 2,
+        player.y * cellSize + cellSize / 2,
+        Math.max(3, cellSize * 0.34),
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+
+      // Draw Monster (Red)
+      const mx = monster.x * cellSize + cellSize / 2;
+      const my = monster.y * cellSize + cellSize / 2;
+      const mr = Math.max(4, cellSize * 0.38);
+
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Monster eyes
+      ctx.fillStyle = "#ffffff";
+      const eyeOffsetX = mr * 0.35;
+      const eyeOffsetY = -mr * 0.15;
+      const eyeR = Math.max(1.2, mr * 0.2);
+      ctx.beginPath();
+      ctx.arc(mx - eyeOffsetX, my + eyeOffsetY, eyeR, 0, Math.PI * 2);
+      ctx.arc(mx + eyeOffsetX, my + eyeOffsetY, eyeR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function initGame() {
+      clearTimeout(restartTimeout);
+      gridSize = parseInt(sizeSelect.value, 10);
+      grid = generateMaze(gridSize);
+      exit = { x: gridSize - 2, y: gridSize - 2 };
+      moves = 0;
+      gameOver = false;
+      started = false;
+      movesEl.textContent = "0";
+      statusEl.className = "message";
+      statusEl.textContent = "Move to start — monster is right behind you!";
+      startTimers();
+      drawMaze();
+    }
+
+    function movePlayer(dx, dy) {
+      if (gameOver) return;
+      const nx = player.x + dx;
+      const ny = player.y + dy;
+
+      if (nx < 0 || nx >= gridSize || ny < 0 || ny >= gridSize) return;
+      if (grid[ny][nx] === 1) return;
+
+      if (!started) {
+        started = true;
+        statusEl.textContent = "";
+      }
+
+      player.x = nx;
+      player.y = ny;
+      moves += 1;
+      movesEl.textContent = String(moves);
+      drawMaze();
+
+      if (player.x === monster.x && player.y === monster.y) {
+        triggerDefeat();
+        return;
+      }
+
+      if (player.x === exit.x && player.y === exit.y) {
+        gameOver = true;
+        clearInterval(timerInterval);
+        clearInterval(monsterInterval);
+        statusEl.className = "message";
+        statusEl.textContent = `Escaped in ${moves} moves (${formatTime(seconds)})!`;
+      }
+    }
+
+    // Keyboard controls
+    window.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+        e.preventDefault();
+      }
+
+      if (key === "arrowup" || key === "w") movePlayer(0, -1);
+      else if (key === "arrowdown" || key === "s") movePlayer(0, 1);
+      else if (key === "arrowleft" || key === "a") movePlayer(-1, 0);
+      else if (key === "arrowright" || key === "d") movePlayer(1, 0);
+      else if (key === "r") initGame();
+    });
+
+    // Touch buttons
+    document.querySelectorAll(".touch-pad button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const dir = btn.dataset.dir;
+        if (dir === "up") movePlayer(0, -1);
+        if (dir === "down") movePlayer(0, 1);
+        if (dir === "left") movePlayer(-1, 0);
+        if (dir === "right") movePlayer(1, 0);
+      });
+    });
+
+    // Swipe gestures on canvas
+    let touchStartX = 0;
+    let touchStartY = 0;
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    canvas.addEventListener("touchend", (e) => {
+      if (e.changedTouches.length === 1) {
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) < 18 && Math.abs(dy) < 18) return;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          movePlayer(dx > 0 ? 1 : -1, 0);
+        } else {
+          movePlayer(0, dy > 0 ? 1 : -1);
+        }
+      }
+    }, { passive: true });
+
+    newMazeBtn.addEventListener("click", initGame);
+    sizeSelect.addEventListener("change", initGame);
+    window.addEventListener("resize", drawMaze);
+
+    initGame();
+  </script>
+</body>
+</html>
